@@ -46,12 +46,31 @@ jobs:
       actions: read          # let Claude read CI results on a PR
 
     steps:
+      # Claude runs only on pull requests from this repository's own branches. A comment event does not carry the pull
+      # request's origin, so GitHub is asked; an answer that does not come counts as a fork.
+      - name: Is this a fork's pull request?
+        id: origin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number || (github.event.issue.pull_request && github.event.issue.number) || '' }}
+        run: |
+          if [ -z "$NUMBER" ]; then echo "own=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          from=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.head.repo.full_name // ""') || from=""
+          if [ "$from" = "$GITHUB_REPOSITORY" ]; then
+            echo "own=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Pull request $NUMBER does not come from a branch of this repository: Claude does not run on it."
+          fi
+
       - name: Checkout repository
+        if: steps.origin.outputs.own == 'true'
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
+          persist-credentials: false      # the action signs in to git by itself
 
       - name: Run Claude Code
+        if: steps.origin.outputs.own == 'true'
         id: claude
         uses: anthropics/claude-code-action@v1
         with:
@@ -63,9 +82,10 @@ jobs:
           # of a new comment on every turn.
           use_sticky_comment: true
 
+          # No npm or npx here: ci.yml builds and tests every branch Claude pushes.
           claude_args: |
             --max-turns 15
-            --allowedTools "Bash(npm ci),Bash(npm install),Bash(npm run build),Bash(npm run dev),Bash(npx tsc --noEmit),Bash(git status),Bash(git diff),Bash(git log)"
+            --allowedTools "Bash(git status),Bash(git diff),Bash(git log)"
             --system-prompt "This repository is the public ws.regulab landing page (Vite + React 19 + TypeScript + Tailwind v4, shadcn/ui layout).
 
             PUBLISHING RULE — this is the most important instruction in this repository.
@@ -79,4 +99,4 @@ jobs:
             Hermes was retired on 5 September 2026. The only data file is src/data/notes.json (date, domain, angle, instrument, links to published posts). Do not add captions, drafts or client names to it.
 
             HOUSE RULES.
-            Verify a build with 'npx tsc --noEmit' then 'npm run build' before claiming a change compiles. Keep the existing shadcn/ui component structure and Tailwind v4 conventions. Be concise in PR descriptions; state what changed and what it means for the published site."
+            You cannot run npm in this job. CI builds and tests the branch after you push it: say that the build was not run here, and never claim a change compiles until CI has passed. Keep the existing shadcn/ui component structure and Tailwind v4 conventions. Be concise in PR descriptions; state what changed and what it means for the published site."

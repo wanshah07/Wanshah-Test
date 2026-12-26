@@ -25,7 +25,8 @@ COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/web/dist web/dist
 # The server resolves ../web/dist and ./data relative to its own directory.
 WORKDIR /app/server
-ENV PORT=8787 DATA_DIR=/data
+# A published port reaches only a server that listens on every address of the container.
+ENV PORT=8787 HOST=0.0.0.0 DATA_DIR=/data
 VOLUME ["/data"]
 EXPOSE 8787
 CMD ["node", "dist/index.js"]

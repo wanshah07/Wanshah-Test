@@ -24,17 +24,22 @@ function readDotEnv(): void {
 }
 readDotEnv();
 
+const authMode = (process.env.AUTH_MODE || "off") as "off" | "local";
+
 const dataDir = path.resolve(process.env.DATA_DIR || path.join(repoRoot, "data"));
 
 export const config = {
   port: Number(process.env.PORT || 8787),
-  host: process.env.HOST || "0.0.0.0",
+  /** With login off, everyone who reaches the port is the owner, so the default is this machine only. */
+  host: process.env.HOST || (authMode === "off" ? "127.0.0.1" : "0.0.0.0"),
   dataDir,
   dbPath: path.join(dataDir, "slidecraft.sqlite"),
   mediaDir: path.join(dataDir, "media"),
   sourcesDir: path.join(dataDir, "sources"),
   appSecret: process.env.APP_SECRET || "",
-  authMode: (process.env.AUTH_MODE || "off") as "off" | "local",
+  authMode,
+  /** The person running it says the port is kept private some other way (docker-compose.yml publishes it on 127.0.0.1). */
+  allowNoLogin: process.env.ALLOW_NO_LOGIN === "1",
   openaiKey: process.env.OPENAI_API_KEY || "",
   openaiModel: process.env.OPENAI_MODEL || "gpt-4.1",
   openaiImageModel: process.env.OPENAI_IMAGE_MODEL || "gpt-image-1",
@@ -55,6 +60,18 @@ export const config = {
 
 export function ensureDirs(): void {
   for (const d of [config.dataDir, config.mediaDir, config.sourcesDir]) fs.mkdirSync(d, { recursive: true });
+}
+
+const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|::1|\[::1\])$/i;
+
+/** Why the server must not start listening, or "" when it may: no login, in production, on an address others can reach. */
+export function unsafeListen(c: { authMode: string; host: string; allowNoLogin: boolean }, nodeEnv = process.env.NODE_ENV): string {
+  if (nodeEnv !== "production" || c.authMode !== "off" || c.allowNoLogin || LOOPBACK.test(c.host)) return "";
+  return (
+    `Slidecraft will not start: login is off (AUTH_MODE=${c.authMode}) and it would listen on ${c.host}, so anyone who reaches the port could read and delete every deck and spend your AI key. ` +
+    "Set AUTH_MODE=local and add an account with npm run user:add, or set HOST=127.0.0.1. " +
+    "If the port is already kept private some other way, set ALLOW_NO_LOGIN=1."
+  );
 }
 
 export function requireSecret(): string {

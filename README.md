@@ -189,7 +189,7 @@ also runs on your own machine or server, with your own key.
 - **Export.** PowerPoint with editable text, native charts, tables and shapes;
   a standalone HTML deck with keyboard navigation, speaker notes and a grid
   view; the JSON spec.
-- **Login.** Off by default (single user). Set `AUTH_MODE=local` and create
+- **Login.** Off by default (single user, this computer only). Set `AUTH_MODE=local` and create
   accounts with `npm run user:add` for email and password sign-in. Other
   providers plug into `server/src/auth.ts`.
 
@@ -215,6 +215,10 @@ exercises every layout.
 Docker:
 
     docker compose up --build   # reads APP_SECRET etc. from .env, data in a volume
+
+The port is published on `127.0.0.1` only. To let other computers in, set
+`AUTH_MODE=local` in `.env`, add an account, then change
+the port line in `docker-compose.yml` to `"8787:8787"`.
 
 The server serves the built web app, so one process and one port is the
 whole deployment. Put it behind HTTPS and set `COOKIE_SECURE=1` when login
@@ -374,6 +378,10 @@ Supabase with the real worker.
     AUTH_MODE=local npm start
     npm run user:add -- you@example.com "a long password" "Your name" owner
 
+With login off, everyone who reaches the port is the owner. So the server then
+listens on this computer only, unless `HOST` says otherwise, and in production
+it refuses to start on an address others can reach.
+
 ## Layout
 
     shared/   deck schema, theme presets, angles, the de-slop scanner, the
@@ -406,6 +414,8 @@ Supabase with the real worker.
 |---|---|
 | `APP_SECRET` | Encrypts stored keys, signs sessions. Long and random. Required in production. |
 | `AUTH_MODE` | `off` (single user, default) or `local` (email and password). |
+| `HOST` | The address to listen on. Default `127.0.0.1` with login off, `0.0.0.0` with `AUTH_MODE=local`. |
+| `ALLOW_NO_LOGIN` | `1` lets a production server with login off listen on an address others can reach. Only when the port is kept private another way. |
 | `OPENAI_API_KEY` | Server-wide key. Optional; a key saved in Settings takes precedence. |
 | `OPENAI_MODEL` | Writer model, default `gpt-4.1`. Per-user override in Settings. |
 | `AI_MODELS` | The models a person may pick in the notebook, comma separated, each optionally `id=Label`: `claude-opus-5.5=Claude Opus 5.5 (best), gpt-6-luna=GPT-6 Luna (fast)`. Empty allows any model. On the server's key a model not in the list falls back to the default. |

@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
-import { config, ensureDirs, requireSecret } from "./config.js";
+import { config, ensureDirs, requireSecret, unsafeListen } from "./config.js";
 import { getDb } from "./db.js";
 import { registerAuth } from "./auth.js";
 import { authRoutes } from "./routes/auth.js";
@@ -56,6 +56,11 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
 if (isMain) {
+  const refusal = unsafeListen(config);
+  if (refusal) {
+    console.error(refusal);
+    process.exit(1);
+  }
   buildApp()
     .then((app) => app.listen({ port: config.port, host: config.host }))
     .then(() => {
