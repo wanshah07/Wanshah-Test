@@ -2,10 +2,14 @@ services:
   slidecraft:
     build: .
     ports:
-      - "8787:8787"
+      # This computer only. To let other computers in, set AUTH_MODE=local first, then change this to "8787:8787".
+      - "127.0.0.1:8787:8787"
     environment:
       APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
       AUTH_MODE: ${AUTH_MODE:-off}
+      # Inside the container the server must listen on every address. With login off it refuses to do that unless told the port
+      # is kept private, which the line above does. Set to 0 when you publish the port more widely.
+      ALLOW_NO_LOGIN: ${ALLOW_NO_LOGIN:-1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1}
       OPENAI_IMAGE_MODEL: ${OPENAI_IMAGE_MODEL:-gpt-image-1}
